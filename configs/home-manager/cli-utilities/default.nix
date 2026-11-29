@@ -45,6 +45,7 @@
     fastfetch
 
     # Agents
+    llm-agents.antigravity-cli
     llm-agents.copilot-cli
     llm-agents.cursor-agent
     llm-agents.opencode
