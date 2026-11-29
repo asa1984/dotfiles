@@ -28,5 +28,5 @@ asa1984's dotfiles managed by Nix (nix-darwin, home-manager).
 Conventions:
 
 - `modules/` defines options only; concrete settings go in `configs/`.
-- Each host is self-contained: `just switch-darwin endfield`.
+- Each host is self-contained: `just switch endfield`.
 - The root flake has no inputs. A host outside this repository takes it as an input and passes its own `inputs` to `lib.makeDarwinConfig`, so every host keeps its own lock.

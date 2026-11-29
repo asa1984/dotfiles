@@ -22,7 +22,7 @@ let
   };
 
   # Nix が所有する settings.json のキー。
-  # ここに書いたキーは `just switch-darwin` のたびに Nix の値へ戻る。
+  # ここに書いたキーは `just switch` のたびに Nix の値へ戻る。
   # 逆に書かなかったキー (autoMode.environment など Claude Code が自分で
   # 学習・更新するもの) は活性化しても保持される。
   settings = {

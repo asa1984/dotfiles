@@ -56,7 +56,7 @@ The color schemes
 #### nix-darwin
 
 ```sh
-just switch-darwin endfield
+just switch endfield
 ```
 
 ## 📖 References
