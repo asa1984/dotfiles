@@ -18,6 +18,7 @@
     ../../configs/home-manager/lazygit
     ../../configs/home-manager/nh
     ../../configs/home-manager/neovim
+    ../../configs/home-manager/rex
     ../../configs/home-manager/starship
     ../../configs/home-manager/tmux
     ../../configs/home-manager/wezterm
