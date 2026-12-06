@@ -83,6 +83,25 @@ let
     grep -q '^name: herdr$' $out
   '';
 
+  # 日本語の文章を Gemini 4 Hydrogen に読ませる skill。
+  # 起動スクリプトの agy を store パスで固定するため、skill ディレクトリをここで組み立てる。
+  geminiJaReview = pkgs.writeShellApplication {
+    name = "gemini-ja-review";
+    runtimeInputs = with pkgs; [
+      coreutils
+      git
+      llm-agents.antigravity-cli
+    ];
+    runtimeEnv.PROMPT_FILE = ./skills/gemini-ja-review/prompt.md;
+    text = builtins.readFile ./skills/gemini-ja-review/review.sh;
+  };
+
+  geminiJaReviewSkill = pkgs.runCommand "gemini-ja-review-skill" { } ''
+    mkdir -p $out/scripts
+    cp ${./skills/gemini-ja-review/SKILL.md} $out/SKILL.md
+    ln -s ${lib.getExe geminiJaReview} $out/scripts/review
+  '';
+
   settingsFile = (pkgs.formats.json { }).generate "claude-code-settings.json" settings;
 
   mergeSettings = pkgs.writeShellApplication {
@@ -118,6 +137,8 @@ in
       gh-stack = "${pkgs.gh-stack.src}/skills/gh-stack";
 
       herdr = "${herdrSkill}";
+
+      gemini-ja-review = "${geminiJaReviewSkill}";
     };
 
     # LSP サーバー。settings.json ではなく `--plugin-dir` 経由の .lsp.json として
