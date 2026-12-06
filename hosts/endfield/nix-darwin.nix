@@ -65,6 +65,7 @@
       "orbstack"
       "parsec"
       "raycast"
+      "rex-app"
       "slack"
       "spotify"
       "steam"
