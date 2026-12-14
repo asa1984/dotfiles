@@ -52,7 +52,6 @@
     casks = [
       "1password"
       "ableton-live-lite"
-      "arc"
       "azookey"
       "blender"
       "claude"
