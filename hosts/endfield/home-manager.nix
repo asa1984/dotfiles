@@ -15,6 +15,7 @@
     ../../configs/home-manager/git
     ../../configs/home-manager/gnu-userland
     ../../configs/home-manager/herdr
+    ../../configs/home-manager/kache
     ../../configs/home-manager/lazygit
     ../../configs/home-manager/nh
     ../../configs/home-manager/neovim
