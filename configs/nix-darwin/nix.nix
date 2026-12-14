@@ -34,6 +34,9 @@
         "cache.asa1984.dev-2:ZDLpWsB88DIjBav8I3NSSRuBACUgljt7dP2KVkv7IDg="
       ];
       warn-dirty = false;
+      # Start GC during builds when free space drops below min-free, until max-free is available.
+      min-free = 20 * 1024 * 1024 * 1024;
+      max-free = 50 * 1024 * 1024 * 1024;
     };
   };
 }
