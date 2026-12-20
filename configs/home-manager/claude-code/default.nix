@@ -21,10 +21,7 @@ let
     text = builtins.readFile ./statusline.sh;
   };
 
-  # Nix が所有する settings.json のキー。
-  # ここに書いたキーは `just switch` のたびに Nix の値へ戻る。
-  # 逆に書かなかったキー (autoMode.environment など Claude Code が自分で
-  # 学習・更新するもの) は活性化しても保持される。
+  # ここで定義したフィールドは activate 時に settings.json にマージされる。
   settings = {
     "$schema" = "https://json.schemastore.org/claude-code-settings.json";
 
@@ -75,16 +72,12 @@ let
     };
   };
 
-  # SKILL.md をこのリポジトリに複製すると、herdr を更新したときに内容が古いまま残る。
-  # そのため、インストールする herdr のバイナリから生成する。
   herdrSkill = pkgs.runCommand "herdr-skill.md" { } ''
     ${pkgs.llm-agents.herdr}/bin/herdr --skill > $out
     # 出力が空でもビルドは成功するので、SKILL.md の体裁になっているかを確かめる
     grep -q '^name: herdr$' $out
   '';
 
-  # 日本語の文章を Gemini 4 Hydrogen に読ませる skill。
-  # 起動スクリプトの agy を store パスで固定するため、skill ディレクトリをここで組み立てる。
   geminiJaReview = pkgs.writeShellApplication {
     name = "gemini-ja-review";
     runtimeInputs = with pkgs; [
@@ -102,7 +95,43 @@ let
     ln -s ${lib.getExe geminiJaReview} $out/scripts/review
   '';
 
-  settingsFile = (pkgs.formats.json { }).generate "claude-code-settings.json" settings;
+  jsonFormat = pkgs.formats.json { };
+
+  denyPathFlake = pkgs.writeShellApplication {
+    name = "claude-deny-path-flake";
+    runtimeInputs = with pkgs; [
+      gnugrep
+      jq
+    ];
+    text = builtins.readFile ./hooks/deny-path-flake.sh;
+  };
+
+  nixGuardPlugin = pkgs.runCommand "claude-code-nix-guard-plugin" { } ''
+    install -Dm644 ${
+      jsonFormat.generate "plugin.json" {
+        name = "nix-guard";
+        description = "Block nix commands that copy whole directories into the store via path: flake refs";
+      }
+    } $out/.claude-plugin/plugin.json
+    install -Dm644 ${
+      jsonFormat.generate "hooks.json" {
+        hooks.PreToolUse = [
+          {
+            matcher = "Bash";
+            hooks = [
+              {
+                type = "command";
+                command = lib.getExe denyPathFlake;
+                timeout = 10;
+              }
+            ];
+          }
+        ];
+      }
+    } $out/hooks/hooks.json
+  '';
+
+  settingsFile = jsonFormat.generate "claude-code-settings.json" settings;
 
   mergeSettings = pkgs.writeShellApplication {
     name = "claude-code-merge-settings";
@@ -120,13 +149,14 @@ in
 
     # settings は敢えて空にしておく。
     # home-manager モジュールは settings を home.file 経由で nix store への
-    # シンボリックリンクとして張るが、Claude Code は settings.json を
-    # 実行時に書き換える (/config, /plugin, ユーザースコープの権限追加,
-    # autoMode の環境学習)。書き込みは realpath の隣に `.tmp.<pid>.<rand>`
+    # シンボリックリンクとして配置するが、Claude Code は settings.json を
+    # 実行時に書き換える。書き込みは realpath の隣に `.tmp.<pid>.<rand>`
     # を作ってから rename する実装なので、リンク先が読み取り専用の store だと
     # EACCES で失敗し設定を保存できなくなる。
-    # そのため実体ファイルを持たせ、下の activation でマージする。
+    # そのため実体ファイルを持たせ、activation でマージする。
     settings = { };
+
+    plugins.nix-guard = nixGuardPlugin;
 
     skills = {
       japanese-tech-writing = ./skills/japanese-tech-writing;
@@ -141,10 +171,6 @@ in
       gemini-ja-review = "${geminiJaReviewSkill}";
     };
 
-    # LSP サーバー。settings.json ではなく `--plugin-dir` 経由の .lsp.json として
-    # 渡るため、Claude Code に書き換えられる余地がなく store パスで固定できる。
-    # コマンドが絶対パスなので PATH 汚染や go install 等の手動セットアップも不要。
-    # サーバー本体は asa1984.nvim の editorTools と同じものを選んでいる。
     lspServers = {
       clangd = {
         command = "${pkgs.clang-tools}/bin/clangd";
@@ -180,14 +206,7 @@ in
         extensionToLanguage.".nix" = "nix";
       };
 
-      # TypeScript は tsc v7 (typescript-go / tsgo) の LSP モードを使う。
-      #
-      # 注意: tsc 7.0.2 は publishDiagnostics を push しない (pull 専用の
-      # textDocument/diagnostic のみ実装)。一方 Claude Code は push しか
-      # 実装していないため、編集後の型エラー自動注入は効かない。
-      # 補完/定義ジャンプ/参照/リネーム/hover/シンボルは問題なく動く。
-      # diagnostics も自動で欲しくなったら vtsls (pkgs.vtsls, args = [ "--stdio" ]) に戻す。
-      tsgo = {
+      tsc = {
         command = "${pkgs.typescript}/bin/tsc";
         args = [
           "--lsp"
@@ -214,10 +233,10 @@ in
         };
       };
 
-      # 診断には shellcheck が要る (cli-utilities 側では入れていないのでここで渡す)
       bash = {
         command = lib.getExe pkgs.bash-language-server;
         args = [ "start" ];
+        # diagnostics には shellcheck が必要
         env.PATH = lib.makeBinPath [ pkgs.shellcheck ];
         extensionToLanguage = {
           ".sh" = "shellscript";
