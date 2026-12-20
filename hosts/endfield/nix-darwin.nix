@@ -70,6 +70,9 @@
       "steam"
       "zoom"
     ];
+    # Rex は自分でアップデートする。brew が upgrade すると cask の uninstall 手順で
+    # Rex のサーバーが止まり、Rex 上のセッション (switch を実行しているシェルを含む) が全部落ちる。
+    pinnedCasks = [ "rex-app" ];
   };
 
   # Misc
